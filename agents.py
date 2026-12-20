@@ -212,9 +212,11 @@ def text_of(node_list):
 
 
 def find_email(t):
-    for m in re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-zA-Z]{2,6}\b", t or ""):
+    # domain labels must be lowercase as written: "x@pmw.ch.Du bist" is x@pmw.ch followed by a German sentence
+    for m in re.findall(r"[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,6}(?![a-z0-9-])", t or ""):  # a capital right after = next sentence glued on
         m = m.strip(".").lower()
-        if not any(b in m for b in BOARD_DOMAINS) and not m.endswith((".png", ".jpg", ".gif", ".webp")):
+        if not any(b in m for b in BOARD_DOMAINS) and not m.endswith((".png", ".jpg", ".gif", ".webp")) \
+                and not re.search(r"accommodation|privacy|fraud|dpo|gdpr|rgpd|noreply|no-reply|press", m):
             return m
     return ""
 
@@ -474,6 +476,13 @@ def alerts_search():
     return out
 
 
+def tt_detail(o):
+    """TunisieTravail: only the post body, not the sidebar listing other offers."""
+    body = generic_detail(o)
+    post = html.fromstring(o["_raw"]).xpath('//div[contains(@class,"PostContent")]') if o["_raw"] else []
+    return text_of(post) if post else body
+
+
 def j1s_detail(o):
     """1jeune1solution pages carry the offer as Next.js JSON: company, city, title, description (it also republishes HelloWork)."""
     raw = get(o["url"])
@@ -489,7 +498,7 @@ def j1s_detail(o):
 
 
 DETAIL = {"France Travail": ft_detail, "jobs.ch": jobsch_detail, "1jeune1solution": j1s_detail,
-          "TunisieTravail": generic_detail, "Stage.tn": stagetn_detail, "jobup.ch": jobup_detail, "Web": generic_detail,
+          "TunisieTravail": tt_detail, "Stage.tn": stagetn_detail, "jobup.ch": jobup_detail, "Web": generic_detail,
           "Arbeitnow": lambda o: o["_desc"]}
 DETAIL_ALERT = lambda o: o["_desc"] or o["title"]
 
@@ -982,6 +991,8 @@ def selftest():
     if {"lean", "5s", "dmaic", "vsm", "kaizen"} <= set(CFG["my_skills"]):  # sample offer only fits an industrial profile
         assert score(good)[0] >= 85, score(good)
     assert score("Stage PFE développeur web React Node.js SQL, travail en équipe")[0] < 40
+    assert find_email("Kontakt: peter@pmw.ch.Du bist motiviert") == "peter@pmw.ch"
+    assert find_email("joke@infrabel.beOver ons") == "joke@infrabel.be"
     assert find_email("écrire à du@magna.comawareness") == "" and find_email("CV: rh@abc.com.tn.") == "rh@abc.com.tn"
     assert "stm32" in score("PFE embedded STM32 firmware, Schneider PLC, ANSYS")[2]
     assert not terms_in("un groupe allemand, leader du secteur agroalimentaire, clients telecoms, suivez-nous sur les réseaux sociaux") & {"allemand", "chimie", "telecom", "marketing"}
