@@ -474,7 +474,21 @@ def alerts_search():
     return out
 
 
-DETAIL = {"France Travail": ft_detail, "jobs.ch": jobsch_detail, "1jeune1solution": generic_detail,
+def j1s_detail(o):
+    """1jeune1solution pages carry the offer as Next.js JSON: company, city, title, description (it also republishes HelloWork)."""
+    raw = get(o["url"])
+    o["_raw"] = raw
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', raw or "", re.S)
+    if not m: return ""
+    try: x = json.loads(m.group(1))["props"]["pageProps"]["offreDeStage"]
+    except (ValueError, KeyError, TypeError): return ""
+    o["title"] = x.get("titre") or o["title"]
+    o["company"] = (x.get("employeur") or {}).get("nom", "") or o["company"]
+    o["location"] = (x.get("localisation") or {}).get("ville", "") or o["location"]
+    return x.get("description") or ""
+
+
+DETAIL = {"France Travail": ft_detail, "jobs.ch": jobsch_detail, "1jeune1solution": j1s_detail,
           "TunisieTravail": generic_detail, "Stage.tn": stagetn_detail, "jobup.ch": jobup_detail, "Web": generic_detail,
           "Arbeitnow": lambda o: o["_desc"]}
 DETAIL_ALERT = lambda o: o["_desc"] or o["title"]
