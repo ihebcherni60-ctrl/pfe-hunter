@@ -330,7 +330,7 @@ def generic_detail(o):
     jp = jobposting(raw)
     o["title"] = o["title"] or jp.get("title") or t[:200]
     o["company"] = o["company"] or jp.get("company", "")
-    return body if len(body) > len(jp.get("desc", "")) else jp["desc"]
+    return body if len(body) >= len(jp.get("desc", "")) else jp["desc"]
 
 
 def tt_search(q):
@@ -701,7 +701,7 @@ def apply():
     c = db()
     pw = secret("PFE_GMAIL_APP_PASSWORD")
     sent_today = c.execute("SELECT COUNT(*) FROM offers WHERE applied_at LIKE ? AND email<>''", (dt.date.today().isoformat() + "%",)).fetchone()[0]
-    rows = c.execute("SELECT * FROM offers WHERE status='tailored' OR (status='ready' AND email<>'') ORDER BY ats DESC").fetchall()  # 'ready' + e-mail = was waiting for the password or the daily cap
+    rows = c.execute("SELECT * FROM offers WHERE applied_at IS NULL AND (status='tailored' OR (status='ready' AND email<>'')) ORDER BY ats DESC").fetchall()  # never e-mail the same offer twice  # 'ready' + e-mail = was waiting for the password or the daily cap
     sent = ready = low = 0
     smtp = None
     try:
@@ -853,7 +853,7 @@ def inbox():
         c.execute("INSERT OR IGNORE INTO events(offer_id,kind,when_dt,subject,sender,msg_id,snippet) VALUES(?,?,?,?,?,?,?)",
                   (oid, kind, when, subj[:200], sender, mid, body[:500]))
         if oid and kind in ("portal", "bounce"):  # the e-mail did not reach a recruiter: back to a manual portal application
-            c.execute("UPDATE offers SET status='ready', note=?, updated_at=? WHERE id=?",
+            c.execute("UPDATE offers SET status='ready', email='', note=?, updated_at=? WHERE id=?",
                       ("L'entreprise demande de postuler sur son site carrières" if kind == "portal" else "E-mail introuvable (rejeté) : postuler via le lien", now(), oid))
             if kind == "bounce": c.execute("UPDATE companies SET email='' WHERE email=(SELECT email FROM offers WHERE id=?)", (oid,))
         if oid and kind in ("interview", "accepted", "refused"):
