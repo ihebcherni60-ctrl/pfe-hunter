@@ -118,15 +118,15 @@ V = {
  "cloud": ("cloud / DevOps", "cloud / DevOps", r"\baws\b|azure|\bgcp\b|kubernetes|devops|ci/cd|terraform", 0),
  "cyber": ("cybersécurité", "cybersecurity", r"cyber|s[ée]curit[ée] informatique|pentest", 0),
  "mobile": ("développement mobile", "mobile development", r"flutter|android|\bios\b|kotlin|swift|react native", 0),
- "marketing": ("marketing digital", "digital marketing", r"marketing|social media|r[ée]seaux sociaux|community manag|\bSEO\b|cr[ée]ation de contenu|content creat", 0),
+ "marketing": ("marketing digital", "digital marketing", r"marketing digital|digital marketing|community manag|\bSEO\b|cr[ée]ation de contenu|content creat|plans? (de )?marketing|marketing plans?|(stagiaire|stage|intern(ship)?) marketing|marketing intern", 0),
  "commercial": ("commercial / vente", "sales", r"technico-commercial|ing[ée]nieur commercial|business develop|force de vente|t[ée]l[ée]vente|prospection|\bsales\b", 0),
  "finance": ("finance / comptabilité", "finance / accounting", r"comptab|accounting|audit financier|fiscalit|contr[ôo]le de gestion|financial analy", 0),
  "rh": ("ressources humaines", "human resources", r"ressources humaines|human resources|\bpaie\b|payroll", 0),
  "design": ("design graphique", "graphic design", r"design graphique|graphic design|photoshop|illustrator|figma|\bUI/UX\b|\bUX\b", 0),
  "civil": ("génie civil / BTP", "civil engineering", r"g[ée]nie civil|\bBTP\b|civil engineering|revit|b[ée]ton", 0),
- "chimie": ("chimie / procédés", "chemistry / process", r"chimi|chemi|pharmac|biotech|agroalimentaire|food industry", 0),
- "telecom": ("télécoms / réseaux", "telecom / networks", r"t[ée]l[ée]com|r[ée]seaux informatiques|networking|5G|cisco", 0),
- "allemand": ("allemand", "German", r"allemand|german|deutsch", 0),
+ "chimie": ("chimie / procédés", "chemistry / process", r"chimi(e|que)|chemical engineering|chemistry|p[ée]trochimi|biotech", 0),
+ "telecom": ("télécoms / réseaux", "telecom / networks", r"ing[ée]nieur t[ée]l[ée]com|t[ée]l[ée]communications? (engineering|networks?)|r[ée]seaux (informatiques|t[ée]l[ée]coms?)|\bcisco\b|\bCCNA\b", 0),
+ "allemand": ("allemand", "German", r"(langues?|parl|niveau|ma[iî]tris|anglais et)[^.\n]{0,30}allemand|allemand (courant|requis|souhait|appr[ée]ci|indispensable|exig|serait|obligatoire)|german (is|skills|speaking|language|fluency|required|a plus)|(fluent|speak|proficien|knowledge of)[^.\n]{0,20}german|deutschkenntnisse|deutsch(-| und| sprache)", 0),
 }
 SOFT = {"autonomie", "rigueur", "analyse", "equipe", "communication", "leadership", "organisation", "terrain",
         "anglais", "francais", "arabe"}
@@ -984,6 +984,8 @@ def selftest():
     assert score("Stage PFE développeur web React Node.js SQL, travail en équipe")[0] < 40
     assert find_email("écrire à du@magna.comawareness") == "" and find_email("CV: rh@abc.com.tn.") == "rh@abc.com.tn"
     assert "stm32" in score("PFE embedded STM32 firmware, Schneider PLC, ANSYS")[2]
+    assert not terms_in("un groupe allemand, leader du secteur agroalimentaire, clients telecoms, suivez-nous sur les réseaux sociaux") & {"allemand", "chimie", "telecom", "marketing"}
+    assert {"allemand", "chimie"} <= terms_in("Sehr gute Deutschkenntnisse. Génie des procédés chimiques.")
     assert "mes" not in terms_in("mes missions sont variées") and "mes" in terms_in("déploiement du MES")
     print("selftest OK", score(good)[0])
 
