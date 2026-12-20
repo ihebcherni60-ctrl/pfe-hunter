@@ -17,10 +17,12 @@ def data():
         "tunisia": count("country='Tunisia'"),
         "abroad": count("country<>'Tunisia'"),
         "matching": count("status NOT IN ('low_fit','new','ignored')"),
-        "tailored": count("folder IS NOT NULL"),
+        "tailored": count("folder IS NOT NULL AND status NOT IN ('low_fit','new','ignored')"),
         "ats98": count(f"ats>={A.CFG['min_ats']}"),
         "ready": count("status='ready'"),
         "applied": count("applied_at IS NOT NULL"),
+        "bounced": count("applied_at IS NOT NULL AND note LIKE 'E-mail introuvable%'"),
+        "replied": c.execute("SELECT COUNT(DISTINCT offer_id) FROM events WHERE kind NOT IN ('bounce') AND offer_id IN (SELECT id FROM offers WHERE applied_at IS NOT NULL)").fetchone()[0],
         "interview": count("status='interview'"),
         "accepted": count("status='accepted'"),
         "refused": count("status='refused'"),
@@ -94,7 +96,7 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
             return self.send(403, {"error": "bad origin"})  # other websites must not drive the agents
         b = self.body()
-        m = re.fullmatch(r"/api/run/(hunt|tailor|apply|inbox|all)", p)
+        m = re.fullmatch(r"/api/run/(hunt|tailor|audit|apply|inbox|all)", p)
         if m:
             a = m.group(1)
             if a in RUNNING and RUNNING[a].poll() is None: return self.send(409, {"error": f"{a} already running"})

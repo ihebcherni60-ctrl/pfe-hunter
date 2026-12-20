@@ -1,17 +1,18 @@
 # PFE Hunter
 
-**4 AI agents that find internship (PFE) and junior offers, tailor your CV and cover letter to each offer, apply by e-mail, and follow the recruiters' replies and your interviews, automatically and for free.**
+**5 AI agents that find internship (PFE) and junior offers, tailor your CV and cover letter to each offer, apply by e-mail, and follow the recruiters' replies and your interviews, automatically and for free.**
 
 Everything runs on your own PC: your data (CV, e-mails, applications) stays with you, with no subscription and no paid API.
 
 | Agent | What it does |
 |---|---|
-| **1. Hunter** | Searches every 6 h on LinkedIn (Tunisia + 10 countries), Tanitjobs, Keejob, TunisieTravail, Stage.tn, France Travail, 1jeune1solution, jobs.ch, jobup.ch, Arbeitnow and the web. Also reads your **job-alert e-mails** (Indeed, Welcome to the Jungle, HelloWork, JobTeaser, Glassdoor, APEC…). Each offer gets a match score against your **real** skills. |
+| **1. Hunter** | Searches every 6 h on LinkedIn (Tunisia + 10 countries), Tanitjobs, Keejob, TunisieTravail, Stage.tn, France Travail, 1jeune1solution, jobs.ch, jobup.ch, Arbeitnow and the web. Also reads your **job-alert e-mails** (Indeed, Welcome to the Jungle, HelloWork, JobTeaser, Glassdoor, APEC…). Each offer gets a match score against your **real** skills. Only offers **in your field** (at least 2 of your core skills, or one in the title) are kept; work-study/apprenticeship and 2-year-diploma offers, and offers written in a language you don't list (German, Dutch, Italian, Spanish), are dropped. |
 | **2. CV + letter** | For each matching offer: a CV (FR or EN, depending on the offer's language) with the offer's keywords that you really have, a motivation letter based on your own experiences, PDFs, and an **ATS score**. |
-| **3. Application** | Sends CV + letter by e-mail to the recruiter (address in the offer, or the HR address found on the company's website). One application per company, 25 e-mails max per day. Offers that only accept their own careers portal are marked "Prête". |
-| **4. Inbox** | Reads your Gmail every hour: interview, acceptance, refusal, "apply on our site", wrong address. Interviews get a **calendar invitation** in Gmail and a **reminder the day before**. |
+| **3. Application** | Sends CV + letter by e-mail to the recruiter (address in the offer, or the HR address found on the company's website). Best matches first, one application per company, 15 e-mails max per day. Generic addresses (info@, communications@…) are not used, except contact@ of small Tunisian companies; addresses whose domain doesn't exist are skipped. Offers that only accept their own careers portal are marked "Prête". |
+| **4. Inbox** | Reads your Gmail every hour: interview, acceptance, refusal, "apply on our site", wrong address. Interviews get a **calendar invitation** in Gmail and a **reminder the day before**. Gmail's "address not found" notices are matched to the offer: the bad address is removed and the offer goes back to "Prête". |
+| **5. Quality check** | Runs before each sending: checks that each offer has both PDFs, that the CV carries your e-mail and that the letter names the right company. Files that fail go back to agent 2 and are never sent until they pass. Logs sent / delivered / bounced / replied. |
 
-The **dashboard** (http://127.0.0.1:8765) shows offers found, applications sent, interviews with their dates, acceptances and refusals.
+The **dashboard** (http://127.0.0.1:8765) shows offers found, applications sent (delivered vs. bounced), reply rate, interviews with their dates, acceptances and refusals.
 
 ---
 
@@ -35,7 +36,7 @@ The **dashboard** (http://127.0.0.1:8765) shows offers found, applications sent,
    - copy the **16 letters** (e.g. `abcd efgh ijkl mnop`);
    - in the dashboard: **Réglages**, paste them, **Enregistrer**. The dashboard checks the key with Gmail before saving.
    - ⚠️ A backup code (8 digits) and your normal password don't work.
-5. Click **"Lancer les 4 agents"**. That's it: after that everything runs on its own.
+5. Click **"Lancer les 5 agents"**. That's it: after that everything runs on its own.
 
 ## Filling in `profile.json`
 
@@ -72,7 +73,7 @@ Agent 1 reads these e-mails and adds the offers automatically.
 | `sources` | all | Remove a source to disable it |
 | `min_match` | 60 | Minimum match to prepare an application |
 | `min_ats` | 98 | Minimum ATS score to send by e-mail |
-| `daily_send_cap` | 25 | E-mails per day (stay under 40 so Gmail doesn't block you) |
+| `daily_send_cap` | 15 | E-mails per day (stay under 40 so Gmail doesn't block you) |
 | `title_must` / `title_blacklist` | | Words required / excluded in offer titles |
 
 `min_ats`, `min_match`, the daily limit and automatic sending can also be changed in **Réglages** in the dashboard.
@@ -80,8 +81,8 @@ Agent 1 reads these e-mails and adds the offers automatically.
 ## Manual commands
 
 ```
-python agents.py all        # the 4 agents, in order
-python agents.py hunt       # agent 1 only (also: tailor, apply, inbox)
+python agents.py all        # all agents, in order (hunt, tailor, audit, apply, inbox)
+python agents.py hunt       # agent 1 only (also: tailor, audit, apply, inbox)
 python agents.py rescore    # recompute scores after changing my_skills
 python agents.py selftest   # self-test
 start_dashboard.cmd         # open the dashboard
@@ -92,7 +93,7 @@ uninstall_windows.cmd       # remove the automatic tasks
 
 | File | Role |
 |---|---|
-| `agents.py` | The 4 agents |
+| `agents.py` | The 5 agents |
 | `server.py`, `dashboard.html` | Local dashboard (127.0.0.1 only) |
 | `cv_builder.py` | Built-in ATS CV generator (one column, no tables or images) |
 | `config.json` | Search settings |

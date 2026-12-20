@@ -2,7 +2,7 @@
   "min_match": 60.0,
   "min_ats": 98.0,
   "auto_send": true,
-  "daily_send_cap": 60,
+  "daily_send_cap": 15,
   "tailor_per_run": 150,
   "inbox_days": 60,
   "queries": [

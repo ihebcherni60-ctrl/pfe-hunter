@@ -50,12 +50,12 @@ a{color:var(--acc)}
 </head>
 <body>
 <header>
-  <div><h1>PFE Hunter</h1><div class="sub">4 agents IA qui cherchent, adaptent, postulent et suivent tes stages PFE</div></div>
+  <div><h1>PFE Hunter</h1><div class="sub">5 agents IA qui cherchent, adaptent, vérifient, postulent et suivent tes stages PFE</div></div>
   <div class="sp"></div>
   <button onclick="openAdd()">+ Offre manuelle</button>
   <button onclick="openMeet()">+ Entretien</button>
   <button onclick="openSettings()">Réglages</button>
-  <button class="pri" id="runall" onclick="run('all')">Lancer les 4 agents</button>
+  <button class="pri" id="runall" onclick="run('all')">Lancer les 5 agents</button>
 </header>
 <main>
   <div id="warn"></div>
@@ -85,9 +85,10 @@ a{color:var(--acc)}
 
 <script>
 const ST={new:'Nouvelle',shortlisted:'Compatible',low_fit:'Peu compatible',tailored:'CV adapté',below_ats:'ATS < seuil',ready:'Prête : postuler',applied:'Postulée',interview:'Entretien',accepted:'Acceptée',refused:'Refusée',ignored:'Ignorée'};
-const AG={hunt:['Agent 1 – Chasseur','Cherche les offres PFE / stage / junior sur LinkedIn (Tunisie + 10 pays), Tanitjobs, Keejob, TunisieTravail, Stage.tn, jobup.ch, Arbeitnow et le web (DuckDuckGo), puis note leur compatibilité.'],
+const AG={hunt:['Agent 1 – Chasseur','Cherche les offres PFE / stage / junior sur LinkedIn (Tunisie + 10 pays), Tanitjobs, Keejob, TunisieTravail, Stage.tn, jobup.ch, Arbeitnow, 1jeune1solution, France Travail, jobs.ch et le web, puis garde seulement les offres de ton domaine, dans une langue que tu parles, compatibles avec une convention PFE.'],
  tailor:['Agent 2 – CV + lettre','Adapte le CV et la lettre de motivation à chaque offre, puis calcule le score ATS.'],
- apply:['Agent 3 – Candidature','Envoie CV + lettre par e-mail : e-mail de l\'offre, sinon e-mail RH trouvé sur le site de l\'entreprise. Sinon : « Prête » (portail à remplir).'],
+ audit:['Agent 5 – Contrôle qualité','Vérifie chaque CV et lettre avant l\'envoi (PDF présents, ton e-mail, nom de l\'entreprise) et renvoie à l\'agent 2 ceux qui échouent. Mesure les e-mails délivrés, rejetés et les réponses.'],
+ apply:['Agent 3 – Candidature','Envoie CV + lettre par e-mail : e-mail de l\'offre, sinon e-mail RH (recrutement/carrières) trouvé sur le site de l\'entreprise, pas d\'adresse générique (sauf contact@ des PME tunisiennes), pas de domaine inexistant. 15 e-mails max par jour, les meilleures offres d\'abord. Sinon : « Prête » (portail à remplir).'],
  inbox:['Agent 4 – Boîte mail','Lit tes e-mails toutes les heures : entretiens, acceptations, refus. Planifie les entretiens (invitation agenda dans Gmail + rappel la veille).']};
 let D=null;
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -97,7 +98,7 @@ async function load(){D=await api('/api/data');render()}
 function render(){
   const s=D.stats,c=D.config;
   $('kpis').innerHTML=[['Offres trouvées',s.found,`${s.tunisia} Tunisie · ${s.abroad} étranger`],['Compatibles',s.matching,`match ≥ ${c.min_match}%`],
-   ['CV adaptés',s.tailored,`${s.ats98} avec ATS ≥ ${c.min_ats}%`],['Prêtes à postuler',s.ready,'via le lien de l\'offre'],['Candidatures envoyées',s.applied,''],
+   ['CV adaptés',s.tailored,`${s.ats98} avec ATS ≥ ${c.min_ats}%`],['Prêtes à postuler',s.ready,'via le lien de l\'offre'],['Candidatures envoyées',s.applied,`${s.applied-s.bounced} délivrées · ${s.bounced} adresse introuvable`],['Taux de réponse',s.applied-s.bounced?Math.round(100*s.replied/(s.applied-s.bounced))+'%':'–',`${s.replied} entreprises ont répondu`],
    ['Entretiens',s.interview,''],['Acceptées',s.accepted,'entreprises qui t\'acceptent'],['Refus',s.refused,'']]
    .map(([l,v,h])=>`<div class="kpi"><b>${v}</b><span>${l}${h?'<br>'+h:''}</span></div>`).join('');
   $('warn').innerHTML=D.has_password?'':`<div class="warnbox"><b>Envoi d'e-mails et lecture de la boîte mail désactivés :</b> ajoute un mot de passe d'application Gmail pour ${esc(c.email)} dans <a href="#" onclick="openSettings();return false">Réglages</a>. Sans lui, les agents 1 et 2 tournent quand même et l'agent 3 marque les offres « Prête » pour que tu postules via le lien.</div>`;

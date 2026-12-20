@@ -1,6 +1,6 @@
 # PFE Hunter: 4 agents (hunt, tailor, apply, inbox) sharing one SQLite DB.
 # Usage: python agents.py hunt|tailor|apply|inbox|all|selftest
-import os, re, sys, json, time, sqlite3, smtplib, imaplib, email, subprocess, html as htmlmod, datetime as dt
+import os, re, sys, json, time, socket, sqlite3, smtplib, imaplib, email, subprocess, html as htmlmod, datetime as dt
 from email.message import EmailMessage
 from email.header import decode_header, make_header
 from email.utils import parseaddr
@@ -29,13 +29,13 @@ BOARD_DOMAINS = ("keejob", "tanitjobs", "linkedin", "example", "sentry", "wixpre
 # the others exist so offers needing them score lower (honest match, no keyword stuffing).
 V = {
  "lean": ("Lean Manufacturing", "Lean Manufacturing", r"\blean\b", 0),
- "ac": ("amélioration continue", "continuous improvement", r"am[ée]lioration continue|continuous improvement", 0),
+ "ac": ("amélioration continue", "continuous improvement", r"am[ée]lioration continue|continuous improvement|excellence op[ée]rationnelle|operational excellence|(?-i:\bCI\b) (intern|engineer|specialist|project|lead)", 0),
  "5s": ("5S", "5S", r"(?-i:\b5S\b)", 1),
  "kaizen": ("Kaizen", "Kaizen", r"kaizen", 0),
  "dmaic": ("DMAIC", "DMAIC", r"\bDMAIC\b", 1),
  "vsm": ("VSM (cartographie des flux)", "Value Stream Mapping (VSM)", r"\bVSM\b|value stream|cartographie des flux", 0),
- "prod": ("gestion de production", "production management", r"gestion de (la )?production|production management|planification de (la )?production|production planning|pilotage de (la )?production", 0),
- "methodes": ("méthodes industrielles", "industrial methods", r"m[ée]thodes industrielles|bureau des m[ée]thodes|ing[ée]nieur m[ée]thodes|industrial methods|manufacturing engineering", 0),
+ "prod": ("gestion de production", "production management", r"gestion de (la )?production|production management|planification de (la )?production|production planning|pilotage de (la )?production|manufacturing (intern|engineer|operations)|production (intern|engineer)|ing[ée]nieur(e)? (de )?production|stagiaire production", 0),
+ "methodes": ("méthodes industrielles", "industrial methods", r"m[ée]thodes industrielles|bureau des m[ée]thodes|ing[ée]nieur m[ée]thodes|industrial methods|manufacturing engineering|industriali[sz]ation|process engineer", 0),
  "ordo": ("ordonnancement", "scheduling", r"ordonnancement|scheduling", 0),
  "qualite": ("gestion de la qualité", "quality management", r"gestion de la qualit|management de la qualit|quality management", 0),
  "kpi": ("indicateurs de performance (KPI, TRS)", "performance indicators (KPI, OEE)", r"\bKPIs?\b|indicateurs? de performance|performance indicators?|(?-i:\bTRS\b)|\bOEE\b", 1),
@@ -140,12 +140,35 @@ def terms_in(text):
     return {k for k, r in RX.items() if r.search(text or "")}
 
 
+# tools every field asks for: they can't make an offer "in your field" on their own (banking asks for Excel too)
+GENERIC = {"excel", "office", "powerbi", "python", "sap", "erp", "kpi", "reporting", "dashboard", "api", "docker", "ia",
+           "llm", "automation", "gestion_projet", "entrepreneuriat", "plan_action", "3d", "c", "formation_eq", "sql", "data", "web"}
+# offers a student on a PFE agreement can't take: work-study contracts, vocational / 2-year degrees
+SKIP_RX = re.compile(r"\balternance\b|contrat d.apprentissage|en apprentissage|\bapprentie?s?\b|work[- ]study|2[- ]*year degree|\bausbildung\b|\bMBO\b|\bduale?s? studium|(?-i:\bDEC\b)", re.I)
+LANG_WORDS = {"de": "und der die das wir sie mit für ist werden ihre eine bei auf zu den", "nl": "het een van wij jij zijn voor met ons onze wordt bij als ook naar",
+              "it": "il della per con sono che una gli nel alla delle questo", "es": "el los las del para con una por que nuestro somos como",
+              "fr": "le la les des pour avec une nous vous est dans sur que", "en": "the and for with you our are will your this that from"}
+LANG_KEY = {"de": "allemand", "nl": "neerlandais", "it": "italien", "es": "espagnol"}
+
+
+def offer_lang(text):
+    words = re.findall(r"[a-zäöüßàèéìòù]+", text.lower())
+    n = {l: sum(1 for w in words if w in set(ws.split())) for l, ws in LANG_WORDS.items()}
+    best = max(n, key=n.get)
+    return best if n[best] >= 12 else ""
+
+
 def score(text):
     """Return (match %, matched keys, missing keys) of an offer against the user's real skills."""
     found = terms_in(text)
     mine = set(CFG["my_skills"])
     hard = found - SOFT
-    if len(hard) < 2:  # too little signal to judge
+    lang = offer_lang(text)
+    core = (found & mine) - SOFT - GENERIC
+    in_title = core & terms_in(text.split("\n", 1)[0])  # callers pass title first
+    if len(hard) < 2 or not (len(core) >= 2 or in_title) or SKIP_RX.search(text) \
+            or (lang in LANG_KEY and LANG_KEY[lang] not in mine):
+        # not enough of the user's own field, a contract a PFE student can't sign, or written in a language they don't speak
         return 0.0, sorted(found & mine), sorted(found - mine)
     # hard skills weigh 3, soft skills 1, so "rigueur" can't carry an unrelated offer
     w = lambda ks: sum(1 if k in SOFT else 3 for k in ks)
@@ -724,7 +747,7 @@ def apply():
     c = db()
     pw = secret("PFE_GMAIL_APP_PASSWORD")
     sent_today = c.execute("SELECT COUNT(*) FROM offers WHERE applied_at LIKE ? AND email<>''", (dt.date.today().isoformat() + "%",)).fetchone()[0]
-    rows = c.execute("SELECT * FROM offers WHERE applied_at IS NULL AND (status='tailored' OR (status='ready' AND email<>'')) ORDER BY ats DESC").fetchall()  # never e-mail the same offer twice  # 'ready' + e-mail = was waiting for the password or the daily cap
+    rows = c.execute("SELECT * FROM offers WHERE applied_at IS NULL AND (status='tailored' OR (status='ready' AND email<>'')) ORDER BY match DESC, ats DESC").fetchall()  # never e-mail the same offer twice  # 'ready' + e-mail = was waiting for the password or the daily cap
     sent = ready = low = 0
     smtp = None
     try:
@@ -741,6 +764,13 @@ def apply():
                 # one application per company: a 2nd/3rd e-mail to the same recruiter reads as spam
                 c.execute("UPDATE offers SET status='ready', note='Déjà candidaté chez cette entreprise : postuler via le lien si besoin', updated_at=? WHERE id=?", (now(), o["id"]))
                 ready += 1; continue
+            if o["email"]:
+                try: socket.getaddrinfo(o["email"].split("@")[1], None)
+                except OSError:  # domain doesn't exist: the mail would bounce
+                    c.execute("UPDATE offers SET email='', note='Domaine e-mail inexistant : postuler via le lien' WHERE id=?", (o["id"],)); o["email"] = ""
+            if not o["email"] and CFG["find_company_email"] and pw and CFG["auto_send"] and sent_today >= CFG["daily_send_cap"] \
+                    and not c.execute("SELECT 1 FROM companies WHERE name=?", (o["company"],)).fetchone():
+                continue  # cap reached before its company e-mail was looked up: stay 'tailored', tomorrow's run looks it up
             if not o["email"] or not CFG["auto_send"] or not pw or sent_today >= CFG["daily_send_cap"]:
                 # no recruiter e-mail (LinkedIn/board form) or sending disabled: files are ready, apply via the link
                 c.execute("UPDATE offers SET status='ready', updated_at=? WHERE id=?", (now(), o["id"])); ready += 1
@@ -947,7 +977,32 @@ def write_ics(c=None):
 
 
 # ---------------------------------------------------------------- runner
-AGENTS = {"hunt": hunt, "tailor": tailor, "apply": apply, "inbox": inbox}
+
+
+def audit():
+    """Agent 5: check the other agents' work. Files that fail go back to agent 2; delivery numbers go to the log."""
+    from docx import Document
+    c = db()
+    redo = 0
+    for o in c.execute("SELECT id, company, folder FROM offers WHERE folder IS NOT NULL AND status IN ('tailored','ready') AND applied_at IS NULL").fetchall():
+        f = o["folder"] or ""
+        files = os.listdir(f) if os.path.isdir(f) else []
+        docx_text = lambda cv: " ".join(p.text for n in files if n.startswith("CV_") == cv and n.endswith(".docx")
+                                            for p in Document(os.path.join(f, n)).paragraphs)
+        ok = sum(n.endswith(".pdf") for n in files) >= 2
+        ok = ok and CFG["email"] in docx_text(True)
+        ok = ok and (not o["company"] or o["company"].lower() in docx_text(False).lower())  # the letter (FR or EN name)
+        if not ok:
+            c.execute("UPDATE offers SET status='shortlisted', ats=NULL WHERE id=?", (o["id"],)); redo += 1
+    c.commit()
+    sent = c.execute("SELECT COUNT(*) FROM offers WHERE applied_at IS NOT NULL").fetchone()[0]
+    bounced = c.execute("SELECT COUNT(*) FROM offers WHERE applied_at IS NOT NULL AND note LIKE 'E-mail introuvable%'").fetchone()[0]
+    replied = c.execute("SELECT COUNT(DISTINCT offer_id) FROM events WHERE kind<>'bounce' AND offer_id IN (SELECT id FROM offers WHERE applied_at IS NOT NULL)").fetchone()[0]
+    return (f"{redo} CV/letters failed the check and go back to agent 2 | sent {sent}, delivered {sent - bounced}, "
+            f"bounced {bounced} ({round(100 * bounced / sent) if sent else 0}%), companies that replied {replied}")
+
+
+AGENTS = {"hunt": hunt, "tailor": tailor, "audit": audit, "apply": apply, "inbox": inbox}
 
 
 def run(name):
@@ -968,8 +1023,9 @@ def rescore():
     """Re-score offers not yet sent (after editing my_skills or the vocabulary); they get tailored again next run."""
     c = db()
     n = 0
-    for r in c.execute("SELECT id,title,description FROM offers WHERE status IN ('shortlisted','low_fit','tailored','below_ats','ready')").fetchall():
+    for r in c.execute("SELECT id,title,description,match,matched FROM offers WHERE status IN ('shortlisted','low_fit','tailored','below_ats','ready')").fetchall():
         m, got, miss = score(f"{r['title']}\n{r['description']}")
+        if m == r["match"] and json.dumps(got) == r["matched"]: continue  # unchanged: keep its CV, letter and status
         c.execute("UPDATE offers SET match=?, matched=?, missing=?, ats=NULL, status=?, updated_at=? WHERE id=?",
                   (m, json.dumps(got), json.dumps(miss), "shortlisted" if m >= CFG["min_match"] else "low_fit", now(), r["id"]))
         n += 1
@@ -988,6 +1044,13 @@ def selftest():
     assert classify("Nous souhaitons vous rencontrer pour un entretien") == "interview"
     assert classify("Nous vous remercions de postuler via notre site internet") == "portal"
     assert classify("Undeliverable: Application") == "bounce"
+    assert offer_lang("Wir suchen für unser Team eine motivierte Person, die mit uns die Zukunft der Produktion gestaltet und bei der Arbeit auf Qualität und die Kunden achtet") == "de"
+    assert score("Stage opérations bancaires : Excel, Power BI, reporting, KPI, anglais, rigueur")[0] == 0
+    assert score("Stage PFE maintenance industrielle, lean, 5S, AutoCAD, SolidWorks")[0] > 0
+    assert score("Stagiaire Industrialisation\nVous rejoignez l'équipe, lean")[0] > 0
+    assert score("Stage PFE\nL'Académie d'apprentissage du groupe ; lean, 5S, kaizen")[0] > 0
+    assert score("Technical Intern (2- Year Degree ONLY)\nmaintenance, lean, 5S")[0] == 0
+    assert score("Alternance maintenance industrielle, lean, 5S, AutoCAD")[0] == 0
     assert classify("Malheureusement votre candidature n'a pas été retenue") == "refused"
     assert classify("Félicitations ! Votre candidature est retenue") == "accepted"
     good = ("Stagiaire Ingénieur Amélioration Continue. Piloter des chantiers d'amélioration continue, déployer le 5S, DMAIC, "
@@ -1011,5 +1074,6 @@ if __name__ == "__main__":
     if cmd == "selftest": selftest()
     elif cmd == "rescore": print(rescore())
     elif cmd == "all":
-        for a in ("hunt", "tailor", "apply", "inbox"): run(a)
+        # audit -> tailor -> audit: files that fail twice stay 'shortlisted' and are never sent
+        for a in ("hunt", "tailor", "audit", "tailor", "audit", "apply", "inbox"): run(a)
     else: run(cmd)
