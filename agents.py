@@ -864,21 +864,25 @@ def inbox():
         body = mail_text(msg)
         full = f"{subj}\n{body}"
         dom = sender.split("@")[-1]
-        oid = next((o["id"] for o in offers if o["email"] and o["email"].split("@")[-1] == dom
+        kind = classify(full)
+        # a bounce comes from mailer-daemon/postmaster: match the offer by the rejected address quoted in it
+        oid = next((o["id"] for o in offers if kind == "bounce" and o["email"]
+                    and re.search(r"(?<![\w.+-])" + re.escape(o["email"]) + r"(?![\w-]|\.\w)", full, re.I)), None)
+        oid = oid or next((o["id"] for o in offers if o["email"] and o["email"].split("@")[-1] == dom
                     and dom not in ("gmail.com", "yahoo.com", "hotmail.com", "outlook.com")), None)
         oid = oid or next((o["id"] for o in offers if o["title"] and o["title"][:50].lower() in subj.lower()), None)
         oid = oid or next((o["id"] for o in offers if o["company"] and len(o["company"]) > 3
                            and o["company"].lower() in (subj + " " + sender + " " + body[:1500]).lower()), None)
-        if not oid and not re.search(r"candidature|application|stage|pfe|internship|stagiaire", full, re.I): continue
-        kind = classify(full)
+        if not oid and kind != "bounce" and not re.search(r"candidature|application|stage|pfe|internship|stagiaire", full, re.I): continue
         if kind == "info" and not oid: continue
         when = find_datetime(full) if kind == "interview" else ""
         c.execute("INSERT OR IGNORE INTO events(offer_id,kind,when_dt,subject,sender,msg_id,snippet) VALUES(?,?,?,?,?,?,?)",
                   (oid, kind, when, subj[:200], sender, mid, body[:500]))
         if oid and kind in ("portal", "bounce"):  # the e-mail did not reach a recruiter: back to a manual portal application
-            c.execute("UPDATE offers SET status='ready', email='', note=?, updated_at=? WHERE id=?",
-                      ("L'entreprise demande de postuler sur son site carrières" if kind == "portal" else "E-mail introuvable (rejeté) : postuler via le lien", now(), oid))
-            if kind == "bounce": c.execute("UPDATE companies SET email='' WHERE email=(SELECT email FROM offers WHERE id=?)", (oid,))
+            bad = c.execute("SELECT email FROM offers WHERE id=?", (oid,)).fetchone()[0]
+            c.execute("UPDATE offers SET status='ready', email='', note=?, updated_at=? WHERE id=? OR (email=? AND email<>'' AND applied_at IS NULL)",
+                      ("L'entreprise demande de postuler sur son site carrières" if kind == "portal" else "E-mail introuvable (rejeté) : postuler via le lien", now(), oid, bad))
+            if kind == "bounce": c.execute("UPDATE companies SET email='' WHERE email=?", (bad,))
         if oid and kind in ("interview", "accepted", "refused"):
             c.execute("UPDATE offers SET status=?, updated_at=? WHERE id=? AND status<>'accepted'", (kind, now(), oid))
         c.commit(); added += 1
@@ -991,6 +995,7 @@ def selftest():
     if {"lean", "5s", "dmaic", "vsm", "kaizen"} <= set(CFG["my_skills"]):  # sample offer only fits an industrial profile
         assert score(good)[0] >= 85, score(good)
     assert score("Stage PFE développeur web React Node.js SQL, travail en équipe")[0] < 40
+    assert not re.search(r"(?<![\w.+-])" + re.escape("p@pmw.ch") + r"(?![\w-]|\.\w)", "p@pmw.ch.du not found")
     assert find_email("Kontakt: peter@pmw.ch.Du bist motiviert") == "peter@pmw.ch"
     assert find_email("joke@infrabel.beOver ons") == "joke@infrabel.be"
     assert find_email("écrire à du@magna.comawareness") == "" and find_email("CV: rh@abc.com.tn.") == "rh@abc.com.tn"
