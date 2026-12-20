@@ -1,0 +1,67 @@
+{
+  "name": "Prénom Nom",
+  "email": "prenom.nom@gmail.com",
+  "phone": "+216 00 000 000",
+  "linkedin": "https://www.linkedin.com/in/votre-profil",
+  "city": "Tunis",
+  "file_slug": "Prenom_Nom",
+  "cv_dir": "",
+  "letter": {
+    "intro_fr": "Élève ingénieur en dernière année de Génie Industriel à [École],",
+    "intro_en": "I am a final-year Industrial Engineering student at [School],",
+    "seeking_fr": "un stage de fin d'études de 4 à 6 mois à partir de février 2027",
+    "seeking_en": "a 4 to 6-month end-of-studies internship starting in February 2027",
+    "closing_fr": "Rigoureux, autonome et motivé, je serais heureux",
+    "closing_en": "Rigorous, autonomous and motivated, I would be glad",
+    "short_fr": "Élève ingénieur en dernière année à [École], je suis disponible pour un stage de 4 à 6 mois à partir de février 2027.",
+    "short_en": "I am a final-year engineering student at [School], available for a 4 to 6-month internship from February 2027.",
+    "target_fr": "à partir de février 2027",
+    "target_en": "from February 2027"
+  },
+  "evidence": [
+    {
+      "keys": ["lean", "ac", "5s", "kaizen", "flux", "terrain"],
+      "fr": "Lors de mon stage chez [Entreprise], j'ai participé à des chantiers 5S et analysé les flux de production.",
+      "en": "During my internship at [Company], I took part in 5S workshops and analyzed production flows."
+    },
+    {
+      "keys": ["maint", "maint_prev", "diag", "elec"],
+      "fr": "Chez [Entreprise], j'ai réalisé la maintenance préventive et corrective d'équipements électriques.",
+      "en": "At [Company], I carried out preventive and corrective maintenance on electrical equipment."
+    },
+    {
+      "keys": ["solidworks", "cao", "arduino", "python"],
+      "fr": "Mon projet [Projet] (SolidWorks, Arduino) m'a appris à concevoir un système de A à Z.",
+      "en": "My [Project] project (SolidWorks, Arduino) taught me to design a system end to end."
+    }
+  ],
+  "my_skills": ["lean", "ac", "5s", "kaizen", "flux", "gi", "maint", "maint_prev", "diag", "elec", "solidworks", "cao", "arduino",
+                "python", "excel", "office", "gestion_projet", "autonomie", "rigueur", "equipe", "communication", "organisation",
+                "terrain", "anglais", "francais", "arabe"],
+  "cv": {
+    "headline": {"fr": "Élève Ingénieur en Génie Industriel (dernière année)", "en": "Industrial Engineering Student (final year)"},
+    "target": {"fr": "Recherche : Stage de Fin d'Études (PFE) – à partir de février 2027", "en": "Seeking: End-of-Studies Internship – from February 2027"},
+    "summary_title": {"fr": "Profil", "en": "Summary"},
+    "summary": {"fr": "Élève ingénieur en dernière année, intéressé par l'amélioration continue et la production.",
+                "en": "Final-year engineering student interested in continuous improvement and production."},
+    "sections": [
+      {"title": {"fr": "Expérience professionnelle", "en": "Work Experience"},
+       "entries": [
+         {"title": {"fr": "Stagiaire – [Entreprise]", "en": "Intern – [Company]"}, "date": "Juil. 2026 – Sept. 2026",
+          "bullets": [{"fr": "Participé à des chantiers 5S en atelier.", "en": "Took part in 5S workshops on the shop floor."}]}
+       ]},
+      {"title": {"fr": "Formation", "en": "Education"},
+       "entries": [{"title": {"fr": "Diplôme d'Ingénieur – Génie Industriel", "en": "Engineering Degree – Industrial Engineering"},
+                    "date": "2022 – 2027", "sub": "[École], [Ville]"}]},
+      {"title": {"fr": "Compétences", "en": "Skills"},
+       "bullets": [
+         {"label": {"fr": "Outils Lean", "en": "Lean tools"}, "text": "5S, Kaizen, Lean Manufacturing"},
+         {"label": {"fr": "Logiciels", "en": "Software"}, "text": "SolidWorks, Python, Arduino, Excel, PowerPoint"},
+         {"label": {"fr": "Savoir-être", "en": "Soft skills"}, "text": {"fr": "Rigueur, autonomie, travail en équipe, communication, sens de l'organisation, goût du terrain",
+                                                                     "en": "Rigor, autonomy, teamwork, communication, organizational skills, hands-on approach"}}
+       ]},
+      {"title": {"fr": "Langues", "en": "Languages"},
+       "bullets": [{"fr": "Arabe : maternelle | Français : courant | Anglais : courant", "en": "Arabic: native | French: fluent | English: fluent"}]}
+    ]
+  }
+}

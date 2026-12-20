@@ -1,0 +1,12 @@
+# private: never push
+secrets.json
+pfe.db
+candidatures/
+*.log
+meetings.ics
+_topdf.txt
+*.bak
+__pycache__/
+.playwright-mcp/
+profile.json
+.impeccable/
